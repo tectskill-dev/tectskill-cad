@@ -14,4 +14,6 @@ cadcraft-color = { workspace = true }
 craft-dxf = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
+# Inflates AutoCAD .ctb/.stb plot style tables (same version cadcraft-io uses).
+miniz_oxide = "0.9"
 thiserror = { workspace = true }

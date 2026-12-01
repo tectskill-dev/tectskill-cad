@@ -51,6 +51,14 @@ fn checks_at_start(app: &CadApp) -> bool {
 pub fn tick(app: &mut CadApp, ctx: &egui::Context) {
     let at_start = checks_at_start(app);
     let rt = &mut app.updates_rt;
+    // A rebranded build never updates itself to CADCraft (that would replace it with the
+    // unmodified app); Check for Updates opens the publisher's download page instead.
+    if crate::brand::REBRANDED {
+        if std::mem::take(&mut rt.check_requested) && !crate::brand::UPDATES_URL.is_empty() {
+            ctx.open_url(egui::OpenUrl::new_tab(crate::brand::UPDATES_URL));
+        }
+        return;
+    }
     if std::mem::take(&mut rt.check_requested) {
         rt.updater.check_now();
     } else if at_start {
@@ -80,6 +88,9 @@ fn result_window_shows(status: &Status, prompt_open: bool) -> bool {
 /// check result dialog closed in the last pass, drives the startup prompt, and keeps the result dialog open and
 /// current while the updater has something to report.
 pub fn show(app: &mut CadApp, ctx: &egui::Context) {
+    if crate::brand::REBRANDED {
+        return;
+    }
     // The close for a ready update waits until no drawing holds unsaved changes.
     let clean = !app.session.docs.iter().any(|d| d.is_dirty());
     // Answered before the dialog is kept open below, so a dismissed result does not open again at once.

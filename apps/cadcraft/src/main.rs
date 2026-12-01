@@ -214,6 +214,14 @@ fn services() -> Services {
         start_pick: None,
         // APPLOAD: AutoLISP routines only, starting where the last one was loaded from.
         pick_lisp: Some(Box::new(|dir: &str| file_dialog(&Pick::Lisp(dir.into())).pick_file().map(|p| p.to_string_lossy().to_string()))),
+        // Plot Style Manager ▸ Load: AutoCAD plot style tables or our own saved tables.
+        pick_plot_style: Some(Box::new(|| {
+            rfd::FileDialog::new()
+                .add_filter(i18n::t("Plot style tables (CTB, STB)"), &["ctb", "stb", "json"])
+                .add_filter(i18n::t("All files"), &["*"])
+                .pick_file()
+                .map(|p| p.to_string_lossy().to_string())
+        })),
         no_file_system: false,
         pick_pgp: Some(Box::new(|dir: Option<&str>| {
             file_dialog(&Pick::Pgp(dir.unwrap_or_default().into())).pick_file().map(|p| p.to_string_lossy().to_string())

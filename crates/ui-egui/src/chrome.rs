@@ -57,8 +57,10 @@ pub fn title_and_toolbar(app: &mut CadApp, ui: &mut egui::Ui) {
         if title_h > 0.0 {
             // The window's title bar: its free area moves the window and follows the system's double-click setting.
             let title = match app.session.state() {
-                Ok(st) if !app.ui.start_tab => format!("CADCraft      {}{}", st.title, if st.title.contains('.') { "" } else { ".dwg" }),
-                _ => format!("CADCraft      {}", crate::tl!("Start")),
+                Ok(st) if !app.ui.start_tab => {
+                    format!("{}      {}{}", crate::brand::NAME, st.title, if st.title.contains('.') { "" } else { ".dwg" })
+                }
+                _ => format!("{}      {}", crate::brand::NAME, crate::tl!("Start")),
             };
             let row = Rect::from_min_size(r.min, vec2(r.width(), title_h));
             ui.scope_builder(egui::UiBuilder::new().max_rect(row), |ui| {
@@ -535,7 +537,7 @@ pub fn start_page(app: &mut CadApp, ui: &mut egui::Ui) {
     p.text(
         pos2(left.left() + 34.0, left.top() + 98.0),
         egui::Align2::LEFT_CENTER,
-        crate::tf!("Version {version}", version = env!("CARGO_PKG_VERSION")),
+        crate::tf!("Version {version}", version = crate::brand::VERSION),
         crate::theme::small(),
         t.text_faint,
     );

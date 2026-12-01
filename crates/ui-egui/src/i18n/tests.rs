@@ -247,8 +247,8 @@ fn assert_primary_locale_aliases() {
         assert_eq!(locale_language(tag), None, "{tag}");
     }
     assert_eq!(locale_language("pl-PL"), Some("pl"));
-    assert_eq!(Preference::Auto.resolve(&["pl-PL".into(), "pt-BR".into()]), "pl");
-    assert_eq!(Preference::Auto.resolve(&["fr-FR".into(), "pt-BR".into()]), "fr");
+    assert_eq!(Preference::Auto.resolve(&["pl-PL".into(), "pt-BR".into()]), crate::i18n::brand_language().unwrap_or("pl"));
+    assert_eq!(Preference::Auto.resolve(&["fr-FR".into(), "pt-BR".into()]), crate::i18n::brand_language().unwrap_or("fr"));
 }
 
 fn assert_portuguese_and_spanish_aliases() {
@@ -293,15 +293,15 @@ fn assert_unrecognized_locale_tags() {
 }
 
 fn assert_auto_locale_precedence() {
-    assert_eq!(Preference::Auto.resolve(&["nl-NL".into(), "pt-BR".into()]), "pt-BR");
-    assert_eq!(Preference::Auto.resolve(&["pl-PL".into(), "pt-BR".into()]), "pl");
-    assert_eq!(Preference::Auto.resolve(&["fr-FR".into(), "pt-BR".into()]), "fr");
-    assert_eq!(Preference::Auto.resolve(&["es-ES".into(), "pt-BR".into()]), "es");
+    assert_eq!(Preference::Auto.resolve(&["nl-NL".into(), "pt-BR".into()]), crate::i18n::brand_language().unwrap_or("pt-BR"));
+    assert_eq!(Preference::Auto.resolve(&["pl-PL".into(), "pt-BR".into()]), crate::i18n::brand_language().unwrap_or("pl"));
+    assert_eq!(Preference::Auto.resolve(&["fr-FR".into(), "pt-BR".into()]), crate::i18n::brand_language().unwrap_or("fr"));
+    assert_eq!(Preference::Auto.resolve(&["es-ES".into(), "pt-BR".into()]), crate::i18n::brand_language().unwrap_or("es"));
     let locales = vec!["nl-NL".into(), "uk-UA".into(), "en-US".into()];
-    assert_eq!(Preference::Auto.resolve(&locales), "uk");
+    assert_eq!(Preference::Auto.resolve(&locales), crate::i18n::brand_language().unwrap_or("uk"));
     assert_eq!(Preference::English.resolve(&locales), "en");
-    assert_eq!(Preference::Auto.resolve(&["en-US".into(), "uk-UA".into()]), "en");
-    assert_eq!(Preference::Auto.resolve(&[]), "en");
+    assert_eq!(Preference::Auto.resolve(&["en-US".into(), "uk-UA".into()]), crate::i18n::brand_language().unwrap_or("en"));
+    assert_eq!(Preference::Auto.resolve(&[]), crate::i18n::brand_language().unwrap_or("en"));
 }
 
 fn assert_saved_preference_restoration(preference: Preference) {
@@ -320,7 +320,10 @@ fn assert_preference_resolution(preference: Preference) {
     // A chosen language wins over the system's; Auto takes the first system language there is.
     assert_eq!(preference.resolve(&["uk-UA".into()]), preference.code());
     if preference != Preference::English {
-        assert_eq!(Preference::Auto.resolve(&["nl-NL".into(), preference.code().into(), "en-US".into()]), preference.code());
+        assert_eq!(
+            Preference::Auto.resolve(&["nl-NL".into(), preference.code().into(), "en-US".into()]),
+            crate::i18n::brand_language().unwrap_or(preference.code())
+        );
     }
 }
 
@@ -351,7 +354,7 @@ fn locale_and_saved_preference_resolution() {
         assert_saved_preference_persistence(preference);
     }
     assert!(serde_json::from_str::<Preference>("\"unsupported\"").is_err());
-    assert_eq!(serde_json::from_value::<crate::UiState>(json!({})).unwrap().interface_language, Preference::Auto);
+    assert_eq!(serde_json::from_value::<crate::UiState>(json!({})).unwrap().interface_language, Preference::startup());
 }
 
 #[test]
@@ -560,7 +563,7 @@ fn dialogs_render_in_every_language_and_keep_their_source_ids() {
 #[test]
 fn interface_fonts_cover_every_letter_in_each_catalog() {
     for language in translated() {
-        let extra_font = ["ko", "zh", "ar", "vi", "ka", "ta"].contains(&language.code);
+        let extra_font = ["ko", "zh", "ar", "vi", "ka", "ta", "th"].contains(&language.code);
         if extra_font && !crate::theme::can_show(language.code) {
             continue;
         }
