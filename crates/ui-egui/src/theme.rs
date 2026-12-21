@@ -396,6 +396,12 @@ fn language_fonts(language: &str) -> egui::FontDefinitions {
         {
             added.push(("system-tamil".into(), std::sync::Arc::new(egui::FontData::from_owned(bytes))));
         }
+        // ไทย: an installed Thai face after the Latin ones in every interface language (egui's
+        // bundled faces carry no Thai glyphs), so Thai file names, layer names and the in-place
+        // text editor show Thai instead of tofu.
+        if let Some(bytes) = thai_font().and_then(|p| read_capped(p, MAX_UI_FONT_BYTES)) {
+            added.push(("system-thai".into(), std::sync::Arc::new(egui::FontData::from_owned(bytes))));
+        }
     }
     let embedded: Vec<_> = cadcraft_fonts::CRAFT_FONTS.iter().collect();
     added.extend(
@@ -934,6 +940,41 @@ pub fn cjk_font() -> Option<&'static std::path::Path> {
     None
 }
 
+/// An installed font with Thai glyphs, for Thai names and text in any interface language; never
+/// bundled. Checked once.
+pub fn thai_font() -> Option<&'static std::path::Path> {
+    #[cfg(not(target_arch = "wasm32"))]
+    {
+        static FOUND: std::sync::OnceLock<Option<std::path::PathBuf>> = std::sync::OnceLock::new();
+        FOUND
+            .get_or_init(|| {
+                let candidates: &[&str] = if cfg!(target_os = "macos") {
+                    &[
+                        "/System/Library/Fonts/Supplemental/Thonburi.ttc",
+                        "/System/Library/Fonts/Thonburi.ttc",
+                        "/System/Library/Fonts/Supplemental/Tahoma.ttf",
+                    ]
+                } else if cfg!(windows) {
+                    &["C:\\Windows\\Fonts\\tahoma.ttf", "C:\\Windows\\Fonts\\LeelawUI.ttf", "C:\\Windows\\Fonts\\leelawad.ttf"]
+                } else {
+                    &[
+                        "/usr/share/fonts/truetype/noto/NotoSansThai-Regular.ttf",
+                        "/usr/share/fonts/noto/NotoSansThai-Regular.ttf",
+                        "/usr/share/fonts/opentype/noto/NotoSansThai-Regular.ttf",
+                        "/usr/share/fonts/truetype/tlwg/Loma.ttf",
+                        "/usr/share/fonts/truetype/tlwg/Garuda.ttf",
+                    ]
+                };
+                candidates.iter().map(std::path::PathBuf::from).find(|p| p.is_file())
+            })
+            .as_deref()
+    }
+    #[cfg(target_arch = "wasm32")]
+    {
+        None
+    }
+}
+
 /// An installed font with Arabic glyphs, for the العربية interface; fonts are never bundled
 /// (only looked for where the OS or common packages put them). Checked once.
 pub fn arabic_font() -> Option<&'static std::path::Path> {
@@ -1273,6 +1314,7 @@ pub fn can_show(language: &str) -> bool {
     match language {
         "ko" => shows_hangul("ko"),
         "vi" => vietnamese_font().is_some(),
+        "th" => thai_font().is_some(),
         "ar" => arabic_font().is_some() || embedded_script("Arab"),
         "he" => hebrew_font().is_some() || embedded_script("Hebr"),
         "ka" => embedded_script("Geor"),

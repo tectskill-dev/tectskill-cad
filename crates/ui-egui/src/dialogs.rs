@@ -18,7 +18,7 @@ pub fn set_build_version(version: &str) {
 
 /// The version shown in About and on the start screen; the workspace version until the app sets it.
 pub fn build_version() -> &'static str {
-    BUILD_VERSION.get().map_or(env!("CARGO_PKG_VERSION"), String::as_str)
+    BUILD_VERSION.get().map_or(crate::brand::VERSION, String::as_str)
 }
 
 pub fn show(app: &mut CadApp, ctx: &egui::Context) {
@@ -376,9 +376,22 @@ fn about(ctx: &egui::Context, open: &mut bool) {
                     ui.label(crate::tf!("Version {version}", version = build_version()));
                     ui.label(crate::tl!("Computer-aided design and drafting: an open-source, clean-room CAD application written in pure Rust."));
                     ui.add_space(6.0);
-                    ui.label(RichText::new(crate::tl!("One of the Crafting Apps by the ArtCraft team and community.")).color(t.text_dim));
-                    ui.hyperlink_to("getartcraft.com/apps/cadcraft", "https://getartcraft.com/apps/cadcraft");
-                    ui.hyperlink_to(crate::tl!("Join us on Discord"), "https://discord.gg/artcraft");
+                    if crate::brand::REBRANDED {
+                        // A modified build: no ArtCraft marks, and no suggestion that the ArtCraft
+                        // team made or supports it (docs/brand/LICENSE-brand.txt).
+                        if !crate::brand::PUBLISHER.is_empty() {
+                            ui.label(RichText::new(format!("{} by {}", crate::brand::NAME, crate::brand::PUBLISHER)).color(t.text_dim));
+                        }
+                        if !crate::brand::URL.is_empty() {
+                            ui.hyperlink_to(crate::brand::URL.trim_start_matches("https://"), crate::brand::URL);
+                        }
+                        ui.label(RichText::new("Based on CADCraft by the ArtCraft team, with Thai text support added.").color(t.text_dim));
+                        ui.hyperlink_to("CADCraft source code", "https://github.com/storytold/cadcraft");
+                    } else {
+                        ui.label(RichText::new(crate::tl!("One of the Crafting Apps by the ArtCraft team and community.")).color(t.text_dim));
+                        ui.hyperlink_to("getartcraft.com/apps/cadcraft", "https://getartcraft.com/apps/cadcraft");
+                        ui.hyperlink_to(crate::tl!("Join us on Discord"), "https://discord.gg/artcraft");
+                    }
                     ui.add_space(6.0);
                     ui.label(RichText::new(crate::tl!("MIT OR Apache-2.0. Not affiliated with Autodesk, Inc.")).small().color(t.text_faint));
                 }

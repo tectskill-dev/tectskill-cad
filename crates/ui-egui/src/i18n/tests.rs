@@ -276,8 +276,8 @@ fn assert_primary_locale_aliases() {
         assert_eq!(locale_language(tag), None, "{tag}");
     }
     assert_eq!(locale_language("pl-PL"), Some("pl"));
-    assert_eq!(Preference::Auto.resolve(&["pl-PL".into(), "pt-BR".into()]), "pl");
-    assert_eq!(Preference::Auto.resolve(&["fr-FR".into(), "pt-BR".into()]), "fr");
+    assert_eq!(Preference::Auto.resolve(&["pl-PL".into(), "pt-BR".into()]), crate::i18n::brand_language().unwrap_or("pl"));
+    assert_eq!(Preference::Auto.resolve(&["fr-FR".into(), "pt-BR".into()]), crate::i18n::brand_language().unwrap_or("fr"));
 }
 
 fn assert_portuguese_and_spanish_aliases() {
@@ -306,15 +306,15 @@ fn assert_portuguese_and_spanish_aliases() {
     for tag in ["pt-PT", "pt_PT.UTF-8", "PT-pt", "pt-Latn-PT", "pt-abc-PT", "pt-PT-x-br", "pt-PT-u-ca-gregory"] {
         assert_eq!(locale_language(tag), Some("pt-PT"), "{tag}");
     }
-    assert_eq!(Preference::Auto.resolve(&["pt-x-pt".into()]), "pt-BR");
+    assert_eq!(Preference::Auto.resolve(&["pt-x-pt".into()]), crate::i18n::brand_language().unwrap_or("pt-BR"));
     // Before `pt-PT`'s catalog is embedded, Auto keeps the existing `pt-BR` translated fallback.
-    assert_eq!(Preference::Auto.resolve(&["pt-PT".into()]), "pt-BR");
-    assert_eq!(Preference::Auto.resolve(&["pt-Latn-PT".into()]), "pt-BR");
-    assert_eq!(Preference::Auto.resolve(&["pt-PT".into(), "de-DE".into()]), "pt-BR");
+    assert_eq!(Preference::Auto.resolve(&["pt-PT".into()]), crate::i18n::brand_language().unwrap_or("pt-BR"));
+    assert_eq!(Preference::Auto.resolve(&["pt-Latn-PT".into()]), crate::i18n::brand_language().unwrap_or("pt-BR"));
+    assert_eq!(Preference::Auto.resolve(&["pt-PT".into(), "de-DE".into()]), crate::i18n::brand_language().unwrap_or("pt-BR"));
     // Before `nl`'s catalog is embedded, a Dutch-first locale list falls through to the next translated choice.
-    assert_eq!(Preference::Auto.resolve(&["nl-NL".into(), "de-DE".into()]), "de");
-    assert_eq!(Preference::Auto.resolve(&["nl-BE".into(), "fr-FR".into()]), "fr");
-    assert_eq!(Preference::Auto.resolve(&["nl-NL".into()]), "en");
+    assert_eq!(Preference::Auto.resolve(&["nl-NL".into(), "de-DE".into()]), crate::i18n::brand_language().unwrap_or("de"));
+    assert_eq!(Preference::Auto.resolve(&["nl-BE".into(), "fr-FR".into()]), crate::i18n::brand_language().unwrap_or("fr"));
+    assert_eq!(Preference::Auto.resolve(&["nl-NL".into()]), crate::i18n::brand_language().unwrap_or("en"));
     // Registered languages whose catalogs live in storytold/craft-i18n fall back cleanly to English.
     assert_eq!(tr("nl", "Open"), "Open");
     assert_eq!(tr("pt-PT", "Open"), "Open");
@@ -358,15 +358,15 @@ fn assert_unrecognized_locale_tags() {
 }
 
 fn assert_auto_locale_precedence() {
-    assert_eq!(Preference::Auto.resolve(&["ja-JP".into(), "pt-BR".into()]), "pt-BR");
-    assert_eq!(Preference::Auto.resolve(&["pl-PL".into(), "pt-BR".into()]), "pl");
-    assert_eq!(Preference::Auto.resolve(&["fr-FR".into(), "pt-BR".into()]), "fr");
-    assert_eq!(Preference::Auto.resolve(&["es-ES".into(), "pt-BR".into()]), "es");
+    assert_eq!(Preference::Auto.resolve(&["ja-JP".into(), "pt-BR".into()]), crate::i18n::brand_language().unwrap_or("pt-BR"));
+    assert_eq!(Preference::Auto.resolve(&["pl-PL".into(), "pt-BR".into()]), crate::i18n::brand_language().unwrap_or("pl"));
+    assert_eq!(Preference::Auto.resolve(&["fr-FR".into(), "pt-BR".into()]), crate::i18n::brand_language().unwrap_or("fr"));
+    assert_eq!(Preference::Auto.resolve(&["es-ES".into(), "pt-BR".into()]), crate::i18n::brand_language().unwrap_or("es"));
     let locales = vec!["ja-JP".into(), "uk-UA".into(), "en-US".into()];
-    assert_eq!(Preference::Auto.resolve(&locales), "uk");
+    assert_eq!(Preference::Auto.resolve(&locales), crate::i18n::brand_language().unwrap_or("uk"));
     assert_eq!(Preference::English.resolve(&locales), "en");
-    assert_eq!(Preference::Auto.resolve(&["en-US".into(), "uk-UA".into()]), "en");
-    assert_eq!(Preference::Auto.resolve(&[]), "en");
+    assert_eq!(Preference::Auto.resolve(&["en-US".into(), "uk-UA".into()]), crate::i18n::brand_language().unwrap_or("en"));
+    assert_eq!(Preference::Auto.resolve(&[]), crate::i18n::brand_language().unwrap_or("en"));
 }
 
 fn assert_saved_preference_restoration(preference: Preference) {
@@ -385,7 +385,10 @@ fn assert_preference_resolution(preference: Preference) {
     // A chosen language wins over the system's; Auto takes the first system language there is.
     assert_eq!(preference.resolve(&["uk-UA".into()]), preference.code());
     if preference != Preference::English && LANGUAGES.iter().any(|l| l.code == preference.code() && !l.source.is_empty()) {
-        assert_eq!(Preference::Auto.resolve(&["ja-JP".into(), preference.code().into(), "en-US".into()]), preference.code());
+        assert_eq!(
+            Preference::Auto.resolve(&["ja-JP".into(), preference.code().into(), "en-US".into()]),
+            crate::i18n::brand_language().unwrap_or(preference.code())
+        );
     }
 }
 
@@ -416,7 +419,7 @@ fn locale_and_saved_preference_resolution() {
         assert_saved_preference_persistence(preference);
     }
     assert!(serde_json::from_str::<Preference>("\"unsupported\"").is_err());
-    assert_eq!(serde_json::from_value::<crate::UiState>(json!({})).unwrap().interface_language, Preference::Auto);
+    assert_eq!(serde_json::from_value::<crate::UiState>(json!({})).unwrap().interface_language, Preference::startup());
 }
 
 #[test]
@@ -625,7 +628,7 @@ fn dialogs_render_in_every_language_and_keep_their_source_ids() {
 #[test]
 fn interface_fonts_cover_every_letter_in_each_catalog() {
     for language in translated() {
-        let extra_font = ["ko", "zh", "ar", "he", "vi", "ka", "ta"].contains(&language.code);
+        let extra_font = ["ko", "zh", "ar", "he", "vi", "ka", "ta", "th"].contains(&language.code);
         if extra_font && !crate::theme::can_show(language.code) {
             continue;
         }
@@ -952,7 +955,7 @@ fn finnish_locales_preferences_and_plural_forms() {
     assert_eq!(Preference::parse("fi"), Some(Preference::Finnish));
     assert_eq!(Preference::Finnish.name(), "Suomi");
     assert_eq!(Preference::Finnish.resolve(&["en-US".into()]), "fi");
-    assert_eq!(Preference::Auto.resolve(&["ja-JP".into(), "fi-FI".into(), "en-US".into()]), "fi");
+    assert_eq!(Preference::Auto.resolve(&["ja-JP".into(), "fi-FI".into(), "en-US".into()]), crate::i18n::brand_language().unwrap_or("fi"));
     let mut app = CadApp::new(Session::new(), Services::default());
     app.ui.interface_language = Preference::Finnish;
     let mut restored = CadApp::new(Session::new(), Services::default());

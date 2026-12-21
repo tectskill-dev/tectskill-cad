@@ -130,6 +130,10 @@ pub fn dialog(app: &mut CadApp, ctx: &egui::Context, name: &str, open: &mut bool
     if action.is_none() {
         action = pop_window(app, ctx);
     }
+    if action.as_ref().is_some_and(|(cmd, _)| *cmd == PICK_AND_LOAD) {
+        load_picked(app, ctx);
+        return;
+    }
     if let Some((cmd, p)) = action {
         // Errors are echoed on the command line by `run`; the New and Rename windows also show them.
         let r = app.run(cmd, p);
@@ -362,6 +366,25 @@ fn pop_window(app: &mut CadApp, ctx: &egui::Context) -> Action {
     action
 }
 
+/// The Load button's action: ask for a file, then load it with STYLESMANAGER.
+const PICK_AND_LOAD: &str = "pstyle.load";
+
+/// Pick a `.ctb`, `.stb` or JSON table file and load it into the drawing, selecting it.
+fn load_picked(app: &mut CadApp, ctx: &egui::Context) {
+    let Some(path) = app.services.pick_plot_style.as_ref().and_then(|f| f()) else { return };
+    // Errors are echoed on the command line by `run`.
+    if let Ok(out) = app.run("stylesmanager", json!({ "action": "load", "path": path })) {
+        if let Some(name) = out.get("name").and_then(Value::as_str) {
+            set_temp(ctx, "pstyle_sel", name.to_string());
+            set_temp(ctx, "pstyle_where", DRAWING.to_string());
+        }
+        if let Some(skipped) = out.get("linetypesNotConverted").and_then(Value::as_array).filter(|a| !a.is_empty()) {
+            let msg = crate::tf!("{n} plot styles use an AutoCAD plot linetype and keep the object's linetype instead.", n = skipped.len());
+            app.session.echo(msg.to_string());
+        }
+    }
+}
+
 /// Plot Style Manager window; returns the command (`stylesmanager` or `pagesetup`) to run after drawing.
 fn window(app: &mut CadApp, ctx: &egui::Context, open: &mut bool) -> Action {
     let t = Tokens::get();
@@ -475,6 +498,14 @@ fn window(app: &mut CadApp, ctx: &egui::Context, open: &mut bool) -> Action {
             }
             if ui.add_enabled(!busy && (in_folder || in_drawing), egui::Button::new(crate::tl!("Delete..."))).clicked() {
                 set_temp(ctx, POP, Pop::Delete { name: sel.clone(), folder: in_folder });
+            }
+            if app.services.pick_plot_style.is_some()
+                && ui
+                    .add_enabled(!busy, egui::Button::new(crate::tl!("Load...")))
+                    .on_hover_text(crate::tl!("Load a plot style table file: AutoCAD .ctb or .stb, or a saved table"))
+                    .clicked()
+            {
+                action = Some((PICK_AND_LOAD, Value::Null));
             }
         });
         let where_text = if in_folder {

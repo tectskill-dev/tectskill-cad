@@ -121,7 +121,7 @@ prints as `Normal`. A colour-dependent table ignores the property.
   `fromWhere`, `description`, `where`, and `freeInDrawing` to refuse a folder name the drawing holds, as `rename` also takes), `set` (`style: {name, …fields}`, `removeStyle`, `description`; it
   replies with the table's name and only what changed; `where: folder` writes the folder's
   file), `rename` (`to`), `delete` (`where`), `load`
-  (`path` or `text`, `where`), `save` (`path`, or returns `text`) and `reload` (read the folder
+  (`path` or `text`, `where`; a `path` may also be an AutoCAD `.ctb` / `.stb`), `save` (`path`, or returns `text`) and `reload` (read the folder
   again). `where` is `folder` or `drawing`: `new` and `load` default to the drawing; `get`, `set`,
   `rename` and `delete` to the drawing's table, else the folder's file. Renaming the file leaves
   the drawings' copies and layouts as they are; renaming the drawing's table moves its layouts. Typed or chosen from **File ▸ Plot Styles...**,
@@ -136,6 +136,13 @@ prints as `Normal`. A colour-dependent table ignores the property.
   keeps its settings, with the new table chosen.
 
 ## Table files
+
+AutoCAD `.ctb` and `.stb` files load too (**Load...** in the Plot Style Manager, or
+`stylesmanager {"action":"load","path":"office.ctb"}`): colour, grayscale, screening,
+lineweight (through the file's own lineweight list), line end, join and fill carry over. An
+AutoCAD plot linetype other than solid has no counterpart, so that style keeps the object's
+linetype; the result lists those styles in `linetypesNotConverted`.
+
 
 Tables are saved in our own format: UTF-8 JSON with a format marker. Fields left at "use the
 object's" are omitted.

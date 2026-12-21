@@ -63,9 +63,11 @@ pub enum Preference {
     Portuguese,
     #[serde(rename = "fi")]
     Finnish,
+    #[serde(rename = "th")]
+    Thai,
 }
 impl Preference {
-    pub const ALL: [Self; 26] = [
+    pub const ALL: [Self; 27] = [
         Self::Auto,
         Self::English,
         Self::Greek,
@@ -92,6 +94,7 @@ impl Preference {
         Self::Dutch,
         Self::Portuguese,
         Self::Finnish,
+        Self::Thai,
     ];
 
     /// Every preference in the order the Interface Language dialog lists them: Auto, then English
@@ -148,6 +151,7 @@ impl Preference {
             Self::Dutch => "nl",
             Self::Portuguese => "pt-PT",
             Self::Finnish => "fi",
+            Self::Thai => "th",
         }
     }
 
@@ -158,6 +162,9 @@ impl Preference {
 
     pub fn name(self) -> &'static str {
         match self {
+            // A rebranded build's Auto is its own language, which an earlier saved "auto" also
+            // follows, so the picker names that language instead of the system's.
+            Self::Auto if brand_language() == Some("th") => "Default (ไทย)",
             Self::Auto => t("Auto (system language)"),
             Self::English => "English",
             Self::Greek => "Ελληνικά",
@@ -213,7 +220,21 @@ impl Preference {
             Self::Dutch => "Nederlands",
             Self::Portuguese => "Português (Portugal)",
             Self::Finnish => "Suomi",
+            // Thai letters need an installed Thai face ([`crate::theme::thai_font`]).
+            Self::Thai => {
+                if crate::theme::thai_font().is_some() {
+                    "ไทย"
+                } else {
+                    "Thai"
+                }
+            }
         }
+    }
+
+    /// The language a build starts in before anyone picks one: Auto, or the language a rebranded
+    /// build names in `CADCRAFT_BRAND_LANGUAGE` at compile time.
+    pub fn startup() -> Self {
+        option_env!("CADCRAFT_BRAND_LANGUAGE").and_then(Self::parse).unwrap_or_default()
     }
 
     pub fn parse(code: &str) -> Option<Self> {
@@ -251,8 +272,9 @@ impl Preference {
             Self::Tamil => "ta",
             Self::Dutch => "nl",
             Self::Portuguese => "pt-PT",
-            Self::Auto => locales.iter().find_map(|s| resolve_locale(s, language_is_available)).unwrap_or("en"),
+            Self::Auto => brand_language().or_else(|| locales.iter().find_map(|s| resolve_locale(s, language_is_available))).unwrap_or("en"),
             Self::Finnish => "fi",
+            Self::Thai => "th",
         }
     }
 }
@@ -268,7 +290,7 @@ pub struct Language {
     catalog: OnceLock<Catalog<'static>>,
 }
 
-pub static LANGUAGES: [Language; 25] = [
+pub static LANGUAGES: [Language; 26] = [
     Language { code: "en", name: "English", source: "", plural: plural_en, plural_forms: 2, catalog: OnceLock::new() },
     Language { code: "pl", name: "Polski", source: include_str!("i18n/pl.tsv"), plural: plural_pl, plural_forms: 3, catalog: OnceLock::new() },
     // Greek: one for exactly 1; other for zero and all other integer counts.
@@ -345,7 +367,15 @@ pub static LANGUAGES: [Language; 25] = [
     Language { code: "pt-PT", name: "Português (Portugal)", source: "", plural: plural_en, plural_forms: 2, catalog: OnceLock::new() },
     // Finnish plurals follow the English rule: one (1), other (partitive singular after the number).
     Language { code: "fi", name: "Suomi", source: include_str!("i18n/fi.tsv"), plural: plural_en, plural_forms: 2, catalog: OnceLock::new() },
+    // Thai doesn't inflect a noun for number either, so it has one form.
+    Language { code: "th", name: "ไทย", source: include_str!("i18n/th.tsv"), plural: plural_ko, plural_forms: 1, catalog: OnceLock::new() },
 ];
+
+/// The language a rebranded build names in `CADCRAFT_BRAND_LANGUAGE`, if this build has its catalog.
+pub fn brand_language() -> Option<&'static str> {
+    let code = option_env!("CADCRAFT_BRAND_LANGUAGE")?;
+    LANGUAGES.iter().find(|l| l.code == code).map(|l| l.code)
+}
 
 /// BCP 47 and POSIX locale tags, including `uk-UA`, `uk_UA.UTF-8`, `pt_BR.UTF-8`, `pt-PT`
 /// and `pt-Latn-PT`. An exact `<language>-<region>` catalog (e.g. `pt-PT`) wins over the
